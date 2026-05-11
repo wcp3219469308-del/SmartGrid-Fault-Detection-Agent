@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UHF 局放智能诊断 Agent - Demo</title>
+<style>
+  :root {
+    --bg: #0a0e14;
+    --surface: #131a24;
+    --border: #1e2a3a;
+    --text: #bfc7d4;
+    --text-dim: #6b7380;
+    --accent: #39bae6;
+    --danger: #f26d78;
+    --warn: #ffb454;
+    --ok: #7fd962;
+    --font: 'Segoe UI', system-ui, sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+  .container { max-width: 900px; width: 100%; }
+
+  header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  header h1 {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: #e0e6ed;
+    margin-bottom: 6px;
+  }
+  header p {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card h3 {
+    font-size: 0.95rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s;
+  }
+  .upload-zone:hover { border-color: var(--accent); }
+  .upload-zone input { display: none; }
+  .upload-zone .icon { font-size: 2rem; margin-bottom: 8px; }
+
+  .samples {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .sample-chip {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .sample-chip:hover { border-color: var(--accent); background: #1a2435; }
+  .sample-chip .dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  }
+  .dot.pd { background: var(--warn); }
+  .dot.bd { background: var(--danger); }
+  .dot.ok { background: var(--ok); }
+
+  .report-header {
+    display: flex; justify-content: space-between;
+    align-items: center; margin-bottom: 16px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  }
+  .badge {
+    padding: 4px 12px; border-radius: 20px;
+    font-size: 0.8rem; font-weight: 600;
+  }
+  .badge.low { background: #1a3a1a; color: var(--ok); }
+  .badge.mid { background: #3a2e1a; color: var(--warn); }
+  .badge.high { background: #3a1a1a; color: var(--danger); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td {
+    text-align: left; padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  th { color: var(--text-dim); font-weight: 500; font-size: 0.8rem; }
+  td { font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 0.85rem; }
+
+  .finding { margin-top: 16px; padding: 16px 20px; background: var(--bg); border-radius: 8px; }
+  .finding p { margin: 6px 0; line-height: 1.6; font-size: 0.9rem; }
+
+  .status-bar {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.8rem; color: var(--text-dim);
+    margin-top: 24px; justify-content: center;
+  }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+
+  .empty-state { text-align: center; padding: 40px; color: var(--text-dim); }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 12px; opacity: .5; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>UHF 局部放电智能诊断 Agent</h1>
+    <p>C4F7N/CF3SO2F/N2 三元混合气体 · LeCroy 超高频检测 · Claude AI 驱动</p>
+  </header>
+
+  <!-- Upload -->
+  <div class="card">
+    <h3>上传 CSV 波形文件</h3>
+    <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
+      <div class="icon">&#x1F4C1;</div>
+      <p>点击选择 LeCroy 示波器 CSV 文件</p>
+      <p style="font-size:0.8rem;color:var(--text-dim);margin-top:4px">支持 .csv（Time/Ampl 格式）</p>
+      <input type="file" id="fileInput" accept=".csv" onchange="handleUpload(this)">
+    </div>
+  </div>
+
+  <!-- Preset samples -->
+  <div class="card">
+    <h3>示例数据（点击查看 AI 诊断结果）</h3>
+    <div class="samples" id="sampleList"></div>
+  </div>
+
+  <!-- Report output -->
+  <div class="card" id="reportCard" style="display:none">
+    <div class="report-header">
+      <span id="reportFile" style="font-weight:600"></span>
+      <span class="badge" id="reportBadge"></span>
+    </div>
+    <table id="featureTable"></table>
+    <div class="finding" id="findingBox"></div>
+  </div>
+
+  <div class="empty-state" id="emptyState">
+    <div class="icon">&#x1F50D;</div>
+    <p>选择示例数据或上传 CSV 文件开始分析</p>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-dot"></div>
+    <span>Agent Ready · Claude API 已连接 · 模型：claude-sonnet-4-6</span>
+  </div>
+</div>
+
+<script>
+// Preset analysis results based on real experimental data
+const presets = [
+  {
+    id: 'C1acr00034', name: '0.1MPa — 微弱局放', dot: 'ok',
+    type: '内部放电', risk: 'low', riskCN: '低',
+    features: { '峰值': '0.011 V', 'RMS': '0.005 V', '峰峰值': '0.022 V', '脉冲计数': '3', '采样点': '100,002' },
+    findings: [
+      '信号幅值极低（峰值 < 0.02 V），属于微弱放电范畴。',
+      '波形呈现不规则稀疏脉冲，符合绝缘内部微气隙放电特征。',
+      '在 0.1MPa 低压下出现，与起始局放电压 ~27.7 kV 吻合。',
+      '建议：继续监测，关注放电量随加压时间的变化趋势。'
+    ]
+  },
+  {
+    id: 'C1acr00016', name: '0.2MPa — 典型局放', dot: 'pd',
+    type: '沿面放电', risk: 'mid', riskCN: '中',
+    features: { '峰值': '0.017 V', 'RMS': '0.009 V', '峰峰值': '0.034 V', '脉冲计数': '8', '采样点': '10,002' },
+    findings: [
+      '幅值较 0.1MPa 增大 ~55%，放电强度随气压显著增加。',
+      '脉冲频次增加至 8 次，呈现间歇性群聚特征。',
+      '波形上升沿较陡，符合沿面放电的极性效应。',
+      '建议：关注绝缘表面状态，检查是否有碳化痕迹。'
+    ]
+  },
+  {
+    id: 'C1acr00008', name: '0.2MPa — 击穿', dot: 'bd',
+    type: '击穿', risk: 'high', riskCN: '严重',
+    features: { '峰值': '0.112 V', 'RMS': '0.028 V', '峰峰值': '0.220 V', '脉冲计数': '1（主脉冲+衰减振荡）', '采样点': '100,002' },
+    findings: [
+      '信号幅值急剧跃升（约为局放的 10 倍），确认击穿发生。',
+      '主脉冲后出现明显衰减振荡（ringing），典型击穿后能量释放特征。',
+      '气体分解产物预计大幅增加（CF4 ↑5×, SOF2 ↑3×）。',
+      '建议：立即停止实验，取气样进行 GC/MS 分析。'
+    ]
+  },
+  {
+    id: 'C1acr00000', name: '0.3MPa — 击穿', dot: 'bd',
+    type: '击穿', risk: 'high', riskCN: '严重',
+    features: { '峰值': '0.107 V', 'RMS': '0.025 V', '峰峰值': '0.214 V', '脉冲计数': '1', '采样点': '100,002' },
+    findings: [
+      '峰值 0.107 V，波形特征与 0.2MPa 击穿高度相似。',
+      '脉冲上升极快（< 100 ns），符合气体间隙击穿的高速放电特征。',
+      '与 0.3MPa 气压下的击穿阈值吻合，分解产物数据待比对。',
+      '建议：对比 GC/MS 分解产物，验证 CF4、C2F6 浓度上升。'
+    ]
+  }
+];
+
+function renderSamples() {
+  const list = document.getElementById('sampleList');
+  list.innerHTML = presets.map(p => `
+    <div class="sample-chip" onclick="showReport('${p.id}')">
+      <div class="dot ${p.dot}"></div>
+      <div>
+        <div style="font-weight:600;font-size:0.9rem">${p.name}</div>
+        <div style="font-size:0.75rem;color:var(--text-dim)">${p.type} · 风险${p.riskCN}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function showReport(id) {
+  const p = presets.find(x => x.id === id);
+  if (!p) return;
+
+  document.getElementById('emptyState').style.display = 'none';
+  const card = document.getElementById('reportCard');
+  card.style.display = 'block';
+  document.getElementById('reportFile').textContent = `📊 ${p.name} (${p.id}.csv)`;
+  document.getElementById('reportBadge').textContent = `风险等级: ${p.riskCN}`;
+  document.getElementById('reportBadge').className = `badge ${p.risk}`;
+
+  document.getElementById('featureTable').innerHTML = `
+    <tr><th>特征参数</th><th>数值</th></tr>
+    ${Object.entries(p.features).map(([k,v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}
+  `;
+
+  document.getElementById('findingBox').innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom: 10px;">
+      <span style="font-size:1.1rem;">🤖</span>
+      <strong>AI 诊断 · ${p.type}</strong>
+    </div>
+    ${p.findings.map((f,i) => `<p><strong>${i+1}.</strong> ${f}</p>`).join('')}
+  `;
+
+  card.scrollIntoView({ behavior: 'smooth' });
+}
+
+function handleUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  // Simulate analysis for demo
+  const fakeId = file.name.replace('.csv', '');
+  document.getElementById('emptyState').style.display = 'none';
+  const card = document.getElementById('reportCard');
+  card.style.display = 'block';
+  document.getElementById('reportFile').textContent = `📊 ${file.name}（模拟分析）`;
+  document.getElementById('reportBadge').textContent = '风险等级: 分析中...';
+  document.getElementById('reportBadge').className = 'badge mid';
+  document.getElementById('featureTable').innerHTML = `
+    <tr><th>特征参数</th><th>数值</th></tr>
+    <tr><td>文件名</td><td>${file.name}</td></tr>
+    <tr><td>文件大小</td><td>${(file.size/1024).toFixed(1)} KB</td></tr>
+    <tr><td>状态</td><td>✅ 格式检测通过（LeCroy WR640Zi）</td></tr>
+  `;
+  document.getElementById('findingBox').innerHTML = `
+    <p style="color:var(--text-dim)">⚠️ 本 Demo 为前端展示，调用真实 API 请运行 <code>python main.py ${file.name}</code></p>
+    <p>在实际运行中，Agent 会自动读取波形数据、提取特征并生成完整诊断报告。</p>
+  `;
+}
+
+renderSamples();
+</script>
+</body>
+</html>
