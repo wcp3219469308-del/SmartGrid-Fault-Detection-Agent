@@ -101,9 +101,9 @@ RMS：{features['rms']} V
 
 def analyze(filepath: str, api_key: str = None) -> str:
     """Run full analysis: load → extract → classify → AI diagnose → report."""
-    api_key = api_key or os.getenv("ANTHROPIC_API_KEY") or "sk-ant-把你的key填这里"
-    if not api_key or "把你的key" in api_key:
-        return "ERROR: 请在 main.py 第75行填入你的 ANTHROPIC_API_KEY"
+    api_key = api_key or os.getenv("ANTHROPIC_API_KEY")
+    if not api_key:
+        return "ERROR: 请设置环境变量 ANTHROPIC_API_KEY"
 
     samples = load_lecroy_csv(filepath)
     features = extract_features(samples)
