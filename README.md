@@ -57,7 +57,7 @@ python main.py "三元气体——特高频数据/第一次局放/0.1MPa—局�
 
 ### 4. 查看在线演示
 
-访问 GitHub Pages: `https://[your-username].github.io/[repo-name]/demo.html`
+访问 GitHub Pages: `https://wcp3219469308-del.github.io/SmartGrid-Fault-Detection-Agent/demo.html`
 
 ## Token 消耗
 
